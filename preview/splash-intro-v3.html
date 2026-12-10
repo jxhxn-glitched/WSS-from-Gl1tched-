@@ -1,0 +1,698 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>WSS – WhatsApp Status Saver</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#000000">
+
+  <!-- Flagship Display & Studio Typography -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500&family=Plus+Jakarta+Sans:wght@500;700;800&display=swap" rel="stylesheet">
+
+  <style>
+    :root {
+      color-scheme: dark;
+      --dur: 6s;
+      --ease-expo: cubic-bezier(0.16, 1, 0.3, 1);
+      --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+      --ease-out-quint: cubic-bezier(0.22, 1, 0.36, 1);
+      --c1: #00e5ff;
+      --c2: #ff2d6f;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    /* Full-bleed pure #000000 OLED canvas */
+    html, body {
+      height: 100dvh;
+      width: 100%;
+      margin: 0;
+      padding: 0;
+      background-color: #000000;
+      overflow: hidden;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      text-rendering: geometricPrecision;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    body {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    /*
+      Subtle film-grain overlay at 0.025 opacity.
+      mix-blend-mode: overlay guarantees pure #000000 OLED pixels stay mathematically off.
+    */
+    .film-grain {
+      position: fixed;
+      inset: -50%;
+      width: 200%;
+      height: 200%;
+      pointer-events: none;
+      z-index: 20;
+      opacity: 0.03;
+      mix-blend-mode: overlay;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    }
+
+    /* Master Splash Shell — handles the final 5.20s–6.00s optical dissolve */
+    .splash-shell {
+      position: relative;
+      width: 100%;
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+
+    @keyframes heroDissolve {
+      0%, 88% {
+        opacity: 1;
+        transform: translateY(-4.5vh) scale(1);
+        animation-timing-function: var(--ease-out-quint);
+      }
+      100% {
+        opacity: 0;
+        transform: translateY(-4.5vh) scale(0.975);
+      }
+    }
+
+    /* =========================================================================
+       1. Centerpiece Hero Lockup (Positioned slightly above geometric center)
+       ========================================================================= */
+    .hero-lockup {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 26px;
+      transform: translateY(-4.5vh);
+      will-change: opacity, transform;
+      animation: heroDissolve var(--dur) linear infinite;
+    }
+
+    /* Icon Lift Container (0.70s–1.30s lifts gracefully into final alignment) */
+    .icon-stage {
+      position: relative;
+      width: clamp(88px, 24vw, 112px);
+      height: clamp(88px, 24vw, 112px);
+      will-change: transform;
+      animation: iconLift var(--dur) linear infinite;
+    }
+
+    @keyframes iconLift {
+      0%, 11.7% {
+        transform: translateY(14px);
+        animation-timing-function: var(--ease-expo);
+      }
+      21.7%, 100% {
+        transform: translateY(0px);
+      }
+    }
+
+    /* Sculptural Obsidian-Glass Squircle (0.30s–0.85s scale & fade in) */
+    .squircle {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      border-radius: 24%;
+      /* Razor-thin 1px top-lit metallic rim via outer padding + background gradient */
+      padding: 1px;
+      background: linear-gradient(
+        135deg,
+        rgba(255, 255, 255, 0.28) 0%,
+        rgba(255, 255, 255, 0.08) 42%,
+        rgba(255, 255, 255, 0.04) 100%
+      );
+      opacity: 0;
+      transform: scale(0.86);
+      will-change: transform, opacity;
+      animation: squircleReveal var(--dur) linear infinite;
+    }
+
+    @keyframes squircleReveal {
+      0%, 5% {
+        opacity: 0;
+        transform: scale(0.86);
+        animation-timing-function: var(--ease-expo);
+      }
+      14.2%, 100% {
+        opacity: 1;
+        transform: scale(1);
+      }
+    }
+
+    /* Deep Obsidian Interior (#070709) */
+    .squircle-inner {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      border-radius: calc(24% - 1px);
+      background: linear-gradient(160deg, #0C0C10 0%, #070709 55%, #050507 100%);
+      overflow: hidden;
+      display: grid;
+      place-items: center;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    }
+
+    /* Crisp Diagonal Specular Sheen across Glass Surface (0.70s–1.30s) */
+    .squircle-sheen {
+      position: absolute;
+      inset: -40%;
+      background: linear-gradient(
+        118deg,
+        transparent 38%,
+        rgba(255, 255, 255, 0.03) 44%,
+        rgba(255, 255, 255, 0.22) 50%,
+        rgba(255, 255, 255, 0.03) 56%,
+        transparent 62%
+      );
+      transform: translateX(-110%) translateY(-20%);
+      pointer-events: none;
+      will-change: transform, opacity;
+      animation: squircleSheen var(--dur) linear infinite;
+    }
+
+    @keyframes squircleSheen {
+      0%, 24% {
+        transform: translateX(-110%) translateY(-20%);
+        opacity: 0;
+        animation-timing-function: var(--ease-out-quint);
+      }
+      26% {
+        opacity: 1;
+      }
+      46%, 100% {
+        transform: translateX(110%) translateY(20%);
+        opacity: 0;
+      }
+    }
+
+    /* Precision Inline SVG Emblem */
+    .emblem-svg {
+      position: relative;
+      z-index: 2;
+      width: 72%;
+      height: 72%;
+      overflow: visible;
+    }
+
+    /* 3-Segment Status Ring Group (0.00s–0.65s rotates -65deg -> 0deg) */
+    .ring-group {
+      transform-origin: 50px 50px;
+      will-change: transform;
+      animation: ringRotate var(--dur) linear infinite;
+    }
+
+    @keyframes ringRotate {
+      0% {
+        transform: rotate(-65deg);
+        animation-timing-function: var(--ease-expo);
+      }
+      10.8%, 100% {
+        transform: rotate(0deg);
+      }
+    }
+
+    /* Individual Status Ring Arcs (Circumference r=36 => ~226.2, each 94deg arc => 59px) */
+    .ring-arc {
+      fill: none;
+      stroke-width: 3.1;
+      stroke-linecap: round;
+      stroke-dasharray: 59 230;
+      stroke-dashoffset: 60;
+      opacity: 0;
+      will-change: stroke-dashoffset, opacity;
+      animation: arcDraw var(--dur) linear infinite;
+    }
+
+    .ring-arc-emerald {
+      animation:
+        arcDraw var(--dur) linear infinite,
+        emeraldPulse var(--dur) ease-in-out infinite;
+    }
+
+    @keyframes arcDraw {
+      0% {
+        stroke-dashoffset: 60;
+        opacity: 0;
+        animation-timing-function: var(--ease-expo);
+      }
+      1.2% {
+        opacity: 1;
+      }
+      10.8%, 100% {
+        stroke-dashoffset: 0;
+        opacity: 1;
+      }
+    }
+
+    /* Hyper-subtle alive micro-pulse during settled splash hold (2.45s–5.20s) */
+    @keyframes emeraldPulse {
+      0%, 40.8% { opacity: 1; }
+      62%       { opacity: 0.72; }
+      84%, 100% { opacity: 1; }
+    }
+
+    /* Save / Download Arrow Group (0.30s–0.85s draws & snaps down 3px with spring settle) */
+    .arrow-group {
+      will-change: transform, opacity;
+      animation: arrowSnap var(--dur) linear infinite;
+    }
+
+    @keyframes arrowSnap {
+      0%, 5% {
+        opacity: 0;
+        transform: translateY(-3px);
+        animation-timing-function: var(--ease-spring);
+      }
+      7% {
+        opacity: 1;
+      }
+      14.2%, 100% {
+        opacity: 1;
+        transform: translateY(0px);
+      }
+    }
+
+    .arrow-stem {
+      stroke-dasharray: 22;
+      stroke-dashoffset: 22;
+      animation: drawStem var(--dur) linear infinite;
+    }
+
+    .arrow-chevron {
+      stroke-dasharray: 30;
+      stroke-dashoffset: 30;
+      animation: drawChevron var(--dur) linear infinite;
+    }
+
+    .arrow-tray {
+      stroke-dasharray: 26;
+      stroke-dashoffset: 26;
+      animation: drawTray var(--dur) linear infinite;
+    }
+
+    @keyframes drawStem {
+      0%, 5.5%   { stroke-dashoffset: 22; animation-timing-function: var(--ease-expo); }
+      12.5%, 100% { stroke-dashoffset: 0; }
+    }
+
+    @keyframes drawChevron {
+      0%, 6.8%   { stroke-dashoffset: 30; animation-timing-function: var(--ease-expo); }
+      13.8%, 100% { stroke-dashoffset: 0; }
+    }
+
+    @keyframes drawTray {
+      0%, 7.5%   { stroke-dashoffset: 26; animation-timing-function: var(--ease-expo); }
+      14.2%, 100% { stroke-dashoffset: 0; }
+    }
+
+    /* =========================================================================
+       2. Hero Typography (Baseline Clip-Mask Reveals)
+       ========================================================================= */
+    .wordmark-block {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 9px;
+    }
+
+    .mask-line {
+      overflow: hidden;
+      padding: 2px 0;
+    }
+
+    /* Primary Wordmark: WSS */
+    .wordmark-wss {
+      margin: 0;
+      font-family: "Plus Jakarta Sans", "Inter", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+      font-weight: 800;
+      font-size: clamp(28px, 7.6vw, 38px);
+      line-height: 1.05;
+      letter-spacing: 0.14em;
+      padding-left: 0.14em; /* Optical centering for tracking */
+      background: linear-gradient(180deg, #FFFFFF 0%, #A8A8B2 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      transform: translateY(115%);
+      opacity: 0;
+      will-change: transform, opacity;
+      animation: revealWSS var(--dur) linear infinite;
+    }
+
+    @keyframes revealWSS {
+      0%, 11.7% {
+        transform: translateY(115%);
+        opacity: 0;
+        animation-timing-function: var(--ease-expo);
+      }
+      20.5%, 100% {
+        transform: translateY(0%);
+        opacity: 1;
+      }
+    }
+
+    /* Secondary Subtitle: WHATSAPP STATUS SAVER (120ms stagger after WSS) */
+    .wordmark-sub {
+      margin: 0;
+      font-family: "Plus Jakarta Sans", "Inter", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+      font-weight: 500;
+      font-size: clamp(10px, 2.6vw, 12px);
+      line-height: 1.2;
+      letter-spacing: 0.34em;
+      padding-left: 0.34em; /* Optical centering */
+      color: #71717A;
+      text-transform: uppercase;
+      transform: translateY(120%);
+      opacity: 0;
+      will-change: transform, opacity;
+      animation: revealSub var(--dur) linear infinite;
+    }
+
+    @keyframes revealSub {
+      0%, 13.7% {
+        transform: translateY(120%);
+        opacity: 0;
+        animation-timing-function: var(--ease-expo);
+      }
+      22.5%, 100% {
+        transform: translateY(0%);
+        opacity: 1;
+      }
+    }
+
+    /* =========================================================================
+       3. Native Bottom Safe-Area Brand Footer ("FROM" + "Gl1tched")
+       ========================================================================= */
+    .brand-footer {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      padding-bottom: max(28px, env(safe-area-inset-bottom));
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      overflow: visible;
+      pointer-events: none;
+    }
+
+    .footer-from {
+      font-family: "Plus Jakarta Sans", "Inter", system-ui, sans-serif;
+      font-weight: 500;
+      font-size: 10px;
+      line-height: 1;
+      letter-spacing: 0.34em;
+      padding-left: 0.34em;
+      color: #5A5A60;
+      text-transform: uppercase;
+      opacity: 0;
+      transform: translateY(4px);
+      will-change: opacity, transform;
+      animation: footerFromIn var(--dur) linear infinite;
+    }
+
+    @keyframes footerFromIn {
+      0% {
+        opacity: 0;
+        transform: translateY(4px);
+        animation-timing-function: var(--ease-expo);
+      }
+      20%, 88% {
+        opacity: 1;
+        transform: translateY(0);
+      }
+      100% {
+        opacity: 0;
+        transform: translateY(0);
+      }
+    }
+
+    .g {
+      font: 300 clamp(14px, 4vw, 20px)/1 "Helvetica Neue", Inter, "SF Pro Display", system-ui, sans-serif;
+      letter-spacing: .4em;
+      padding-left: .4em;
+      white-space: nowrap;
+      user-select: none;
+      animation: e var(--dur) cubic-bezier(.2, .7, .2, 1) infinite;
+    }
+
+    .t {
+      position: relative;
+      display: inline-block;
+      color: transparent;
+      background: linear-gradient(100deg, #6f6f6f 38%, #fff 50%, #6f6f6f 62%) 120% 0 / 260% 100% no-repeat;
+      -webkit-background-clip: text;
+      background-clip: text;
+      animation: j var(--dur) steps(1) infinite, s var(--dur) linear infinite;
+    }
+
+    .t::before,
+    .t::after {
+      content: attr(data-t);
+      position: absolute;
+      left: 0;
+      top: 0;
+      opacity: 0;
+      mix-blend-mode: screen;
+      -webkit-text-fill-color: currentColor;
+      text-shadow: none;
+    }
+
+    .t::before { color: var(--c1); animation: a var(--dur) steps(1) infinite; }
+    .t::after  { color: var(--c2); animation: b var(--dur) steps(1) infinite; }
+
+    @keyframes e {
+      0%   { opacity: 0; filter: blur(10px); letter-spacing: 1em; }
+      20%  { opacity: 1; filter: blur(0);    letter-spacing: .4em; }
+      88%  { opacity: 1; filter: blur(0);    letter-spacing: .4em; }
+      100% { opacity: 0; filter: blur(6px);  letter-spacing: .46em; }
+    }
+
+    @keyframes s {
+      0%, 24%   { background-position: 120% 0; }
+      46%, 100% { background-position: -20% 0; }
+    }
+
+    @keyframes j {
+      0%, 55% { transform: none; text-shadow: none; }
+      56% { transform: translateX(-4px) skewX(10deg); text-shadow: -10px 0 rgba(255,255,255,.35), -20px 0 rgba(255,255,255,.18), -30px 0 rgba(255,255,255,.08); }
+      57% { transform: translateX(5px); text-shadow: 12px 0 rgba(0,229,255,.45), 24px 0 rgba(0,229,255,.22), 36px 0 rgba(0,229,255,.1); }
+      59% { transform: skewX(-8deg); text-shadow: -26px 0 rgba(255,45,111,.4), -52px 0 rgba(255,45,111,.2), -78px 0 rgba(255,45,111,.08); }
+      60% { transform: translateX(-2px); text-shadow: -10px 0 rgba(255,255,255,.3), -20px 0 rgba(255,255,255,.15); }
+      61%, 73% { transform: none; text-shadow: none; }
+      74% { transform: translateX(3px) skewX(-6deg); text-shadow: 18px 0 rgba(255,255,255,.35), 36px 0 rgba(255,255,255,.18); }
+      75%, 100% { transform: none; text-shadow: none; }
+    }
+
+    @keyframes a {
+      0%, 55% { opacity: 0; }
+      56% { opacity: .9; transform: translateX(-3px); clip-path: inset(0 0 58% 0); }
+      57% { transform: translateX(2px); clip-path: inset(46% 0 18% 0); }
+      59% { transform: translateX(-4px); clip-path: inset(20% 0 50% 0); }
+      61%, 73% { opacity: 0; }
+      74% { opacity: .9; transform: translateX(3px); clip-path: inset(55% 0 0 0); }
+      75%, 100% { opacity: 0; }
+    }
+
+    @keyframes b {
+      0%, 55% { opacity: 0; }
+      56% { opacity: .9; transform: translateX(3px); clip-path: inset(55% 0 0 0); }
+      57% { transform: translateX(-2px); clip-path: inset(10% 0 55% 0); }
+      59% { transform: translateX(4px); clip-path: inset(42% 0 28% 0); }
+      61%, 73% { opacity: 0; }
+      74% { opacity: .9; transform: translateX(-3px); clip-path: inset(0 0 60% 0); }
+      75%, 100% { opacity: 0; }
+    }
+
+    /* Clean Tap/Key Restart Helper */
+    .splash-shell.restarting,
+    .splash-shell.restarting * {
+      animation: none !important;
+    }
+
+    /* =========================================================================
+       4. Accessibility: Reduced Motion Static Splash Lockup
+       ========================================================================= */
+    @media (prefers-reduced-motion: reduce) {
+      .splash-shell,
+      .splash-shell * {
+        animation: none !important;
+      }
+
+      .splash-shell {
+        opacity: 1;
+        transform: none;
+      }
+
+      .icon-stage {
+        transform: none;
+      }
+
+      .squircle {
+        opacity: 1;
+        transform: scale(1);
+      }
+
+      .squircle-sheen {
+        display: none;
+      }
+
+      .ring-group {
+        transform: rotate(0deg);
+      }
+
+      .ring-arc {
+        stroke-dashoffset: 0;
+        opacity: 1;
+      }
+
+      .arrow-group {
+        opacity: 1;
+        transform: none;
+      }
+
+      .arrow-stem,
+      .arrow-chevron,
+      .arrow-tray {
+        stroke-dashoffset: 0;
+      }
+
+      .wordmark-wss,
+      .wordmark-sub,
+      .footer-from {
+        opacity: 1;
+        transform: none;
+      }
+
+      .g {
+        opacity: 1;
+        filter: none;
+        letter-spacing: .4em;
+        padding-left: .4em;
+      }
+
+      .t {
+        background: none;
+        color: #e8e8e8;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- Ultra-subtle film grain (OLED #000000 pixels remain completely off) -->
+  <div class="film-grain" aria-hidden="true"></div>
+
+  <div class="splash-shell" id="splashShell">
+    <!-- Centerpiece Hero Lockup -->
+    <main class="hero-lockup">
+      <div class="icon-stage" aria-hidden="true">
+        <div class="squircle">
+          <div class="squircle-inner">
+            <!-- Diagonal glass specular sweep -->
+            <div class="squircle-sheen"></div>
+
+            <!-- Precision 3-Segment Status Ring + Minimalist Save Arrow -->
+            <svg class="emblem-svg" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <!-- Restrained jewel-like emerald-mint metallic gradient -->
+                <linearGradient id="emeraldArc" x1="20" y1="10" x2="88" y2="52" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#2EE58D" />
+                  <stop offset="100%" stop-color="#19B36B" />
+                </linearGradient>
+                <!-- Brushed platinum arc gradients -->
+                <linearGradient id="silverArcLight" x1="12" y1="50" x2="62" y2="90" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#E5E5EA" />
+                  <stop offset="100%" stop-color="#B4B4BC" />
+                </linearGradient>
+                <linearGradient id="silverArcMuted" x1="10" y1="15" x2="55" y2="85" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#A1A1AA" />
+                  <stop offset="100%" stop-color="#787880" />
+                </linearGradient>
+              </defs>
+
+              <!-- 3-Segment Status Ring -->
+              <g class="ring-group">
+                <!-- Accent Emerald Arc (top-right) -->
+                <circle class="ring-arc ring-arc-emerald" cx="50" cy="50" r="36" stroke="url(#emeraldArc)" transform="rotate(-78 50 50)" />
+                <!-- Brushed Platinum Arc (bottom) -->
+                <circle class="ring-arc" cx="50" cy="50" r="36" stroke="url(#silverArcLight)" transform="rotate(42 50 50)" />
+                <!-- Muted Silver Arc (top-left) -->
+                <circle class="ring-arc" cx="50" cy="50" r="36" stroke="url(#silverArcMuted)" transform="rotate(162 50 50)" />
+              </g>
+
+              <!-- Minimalist Geometric Save/Download Arrow -->
+              <g class="arrow-group" stroke="#F5F5F7" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+                <!-- Vertical stem -->
+                <line class="arrow-stem" x1="50" y1="34" x2="50" y2="56" />
+                <!-- Crisp downward chevron -->
+                <polyline class="arrow-chevron" points="41.5,48.5 50,57 58.5,48.5" />
+                <!-- Sleek bottom tray bar -->
+                <line class="arrow-tray" x1="39" y1="65" x2="61" y2="65" />
+              </g>
+            </svg>
+          </div>
+        </div>
+      </div>
+
+      <!-- Baseline-Masked Wordmark & Micro-Caps Subtitle -->
+      <div class="wordmark-block">
+        <div class="mask-line">
+          <h1 class="wordmark-wss">WSS</h1>
+        </div>
+        <div class="mask-line">
+          <p class="wordmark-sub">WHATSAPP STATUS SAVER</p>
+        </div>
+      </div>
+    </main>
+
+    <!-- Native Bottom Safe-Area Brand Footer -->
+    <footer class="brand-footer" aria-label="From Gl1tched">
+      <span class="footer-from">FROM</span>
+      <div class="g" role="img" aria-label="Gl1tched"><span class="t" data-t="Gl1tched">Gl1tched</span></div>
+    </footer>
+  </div>
+
+  <script>
+    (function () {
+      const shell = document.getElementById('splashShell');
+
+      /**
+       * Cleanly restarts the entire 6.0s splash sequence from frame 0
+       * without flashing or layout jitter.
+       */
+      function restartSplash() {
+        shell.classList.add('restarting');
+        void shell.offsetWidth; // Force synchronous reflow
+        shell.classList.remove('restarting');
+      }
+
+      // Tap / click anywhere on the OLED canvas to replay
+      document.body.addEventListener('click', restartSplash);
+
+      // Press Space or R to replay
+      window.addEventListener('keydown', function (e) {
+        if (e.code === 'Space' || e.key === 'r' || e.key === 'R') {
+          e.preventDefault();
+          restartSplash();
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
